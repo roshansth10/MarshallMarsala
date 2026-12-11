@@ -1,0 +1,91 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-serif: var(--font-cormorant), Georgia, serif;
+  --font-sans: var(--font-jost), system-ui, -apple-system, sans-serif;
+
+  /* Official Marshall Marsala Primary Palette */
+  --color-burgundy: #641C32;
+  --color-wine: #3D1020;
+  --color-ivory: #F8F4ED;
+  --color-gold: #C6A56B;
+  --color-beige: #E9DFD2;
+
+  /* Official Marshall Marsala Supporting Palette */
+  --color-charcoal: #242020;
+  --color-white: #FFFFFF;
+  --color-rose: #B98287;
+  --color-mauve: #A58A8D;
+  --color-light-gold: #E4D2A8;
+}
+
+:root {
+  --mm-burgundy: #641C32;
+  --mm-wine: #3D1020;
+  --mm-ivory: #F8F4ED;
+  --mm-gold: #C6A56B;
+  --mm-beige: #E9DFD2;
+  --mm-charcoal: #242020;
+  --mm-white: #FFFFFF;
+  --mm-rose: #B98287;
+  --mm-mauve: #A58A8D;
+  --mm-light-gold: #E4D2A8;
+}
+
+html {
+  scroll-behavior: smooth;
+  background-color: var(--mm-ivory);
+  color: var(--mm-charcoal);
+  overflow-x: clip;
+}
+
+body {
+  background-color: var(--mm-ivory);
+  color: var(--mm-charcoal);
+  font-family: var(--font-jost), system-ui, -apple-system, sans-serif;
+  font-weight: 400;
+  line-height: 1.65;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  overflow-x: clip;
+}
+
+::selection {
+  background-color: var(--mm-burgundy);
+  color: var(--mm-ivory);
+}
+
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 1.5px solid var(--mm-gold);
+  outline-offset: 3px;
+}
+
+.font-editorial {
+  font-family: var(--font-cormorant), Georgia, serif;
+}
+
+.hairline-gold {
+  border-color: rgba(198, 165, 107, 0.28);
+}
+
+.hairline-beige {
+  border-color: #E9DFD2;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
