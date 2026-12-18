@@ -25,8 +25,10 @@ export interface ModelControlsProps {
 }
 
 const MIN_DISTANCE = 1.9;
-const MAX_DISTANCE = 4.6;
-const DEFAULT_DISTANCE = 3.1;
+const MAX_DISTANCE = 5.0;
+// Pulled back so the full 1.65 m avatar sits centred with breathing room
+// instead of filling the frame edge-to-edge.
+const DEFAULT_DISTANCE = 3.6;
 const TARGET_Y = 0.88;
 
 function shortestAngleDiff(from: number, to: number): number {

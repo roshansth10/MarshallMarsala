@@ -88,7 +88,7 @@ export function BridalModelStage({
   };
 
   return (
-    <div className="flex h-full flex-col items-center justify-between">
+    <div className="flex h-full max-h-[720px] lg:max-h-[780px] flex-col items-center justify-between">
       <div className="text-center">
         <p className="text-[11px] font-sans uppercase tracking-[0.24em] text-[#641C32]">
           Your Bridal Look

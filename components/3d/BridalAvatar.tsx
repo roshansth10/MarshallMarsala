@@ -50,6 +50,53 @@ export interface BridalAvatarProps {
   children?: React.ReactNode;
 }
 
+/** Tag key marking materials already isolated for avatar recolouring. */
+const RECOLOR_TAG = "__bridalRecolor";
+
+interface RecolorSurface {
+  material: THREE.MeshStandardMaterial;
+  originalMap: THREE.Texture | null;
+}
+
+/**
+ * Collects (and on first touch isolates) the recolourable materials under
+ * `root`. Materials are cloned exactly once and tagged with their original
+ * map, so repeated effect runs — including StrictMode's double-invocation —
+ * always resolve to the material actually mounted on the live mesh.
+ */
+function collectRecolorSurfaces(root: THREE.Object3D): RecolorSurface[] {
+  const list: RecolorSurface[] = [];
+  root.traverse((node) => {
+    const mesh = node as THREE.Mesh;
+    if (!mesh.isMesh) return;
+    const src = mesh.material as THREE.Material | THREE.Material[];
+    const isArray = Array.isArray(src);
+    const mats = isArray ? src : [src];
+    let replaced = false;
+    const next = mats.map((m) => {
+      const std = m as THREE.MeshStandardMaterial;
+      if (!std.map) return m;
+      const tag = std.userData[RECOLOR_TAG] as
+        | { originalMap: THREE.Texture }
+        | undefined;
+      if (tag) {
+        list.push({ material: std, originalMap: tag.originalMap });
+        return std;
+      }
+      const cloned = std.clone() as THREE.MeshStandardMaterial;
+      cloned.userData[RECOLOR_TAG] = { originalMap: std.map };
+      replaced = true;
+      list.push({ material: cloned, originalMap: std.map });
+      return cloned;
+    });
+    if (replaced) {
+      mesh.material = (isArray ? next : next[0]) as THREE.Material &
+        THREE.Material[];
+    }
+  });
+  return list;
+}
+
 /**
  * Loads and frames a single GLB bridal avatar for full-body 360° inspection.
  * Self-contained: owns its Canvas, lighting, shadows, orbit controls, loading
@@ -86,25 +133,11 @@ function FramedModel({
     return { object: clone, position: pos, scale: s };
   }, [scene, targetHeight]);
 
-  // Material isolation: clone every material up-front so live recolouring
-  // only ever touches this instance, never the cached GLTF resources.
-  const surfaces = useMemo(() => {
-    const list: { material: THREE.MeshStandardMaterial; originalMap: THREE.Texture | null }[] = [];
-    object.traverse((node) => {
-      const mesh = node as THREE.Mesh;
-      if (!mesh.isMesh) return;
-      const src = mesh.material as THREE.Material | THREE.Material[];
-      const cloned = Array.isArray(src)
-        ? src.map((m) => m.clone())
-        : [src.clone()];
-      mesh.material = Array.isArray(src) ? cloned : cloned[0];
-      for (const m of cloned) {
-        const std = m as THREE.MeshStandardMaterial;
-        if (std.map) list.push({ material: std, originalMap: std.map });
-      }
-    });
-    return list;
-  }, [object]);
+  // NOTE: material isolation happens inside the recolour effect below, never
+  // in render — `useMemo` factories must stay pure (React may invoke them
+  // twice in Strict Mode, and the discarded invocation's `mesh.material`
+  // assignment would persist, leaving the live mesh with a material the
+  // effect never sees).
 
   const recolorRef = useRef<{
     canvas: HTMLCanvasElement;
@@ -121,6 +154,9 @@ function FramedModel({
   );
 
   useEffect(() => {
+    // Isolate materials here (effect phase) so the list always matches the
+    // material actually mounted on the live mesh.
+    const surfaces = collectRecolorSurfaces(object);
     if (surfaces.length === 0) return;
 
     if (!dressHex && !skinHex) {
@@ -178,7 +214,7 @@ function FramedModel({
     return () => {
       cancelled = true;
     };
-  }, [dressHex, skinHex, surfaces]);
+  }, [dressHex, skinHex, object]);
 
   return (
     <group position={position} scale={scale} rotation={[0, rotationY, 0]}>
@@ -284,7 +320,7 @@ export default function BridalAvatar({
         <Canvas
           shadows="percentage"
           dpr={isMobile ? [1, 1.35] : [1, 1.8]}
-          camera={{ position: [0, 1.05, 3.1], fov: 35, near: 0.1, far: 30 }}
+          camera={{ position: [0, 1.05, 3.6], fov: 35, near: 0.1, far: 30 }}
           gl={{
             antialias: true,
             alpha: true,

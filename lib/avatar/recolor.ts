@@ -29,15 +29,28 @@ const SKIN_STATS = {
 
 /** HSL statistics of the dress regions of the original atlas. */
 const DRESS_STATS = {
-  /** 2nd percentile lightness — shadows map here. */
+  /** 2nd percentile lightness — the darkest dress pixels sit here. */
   p02: 0.1803921568627451,
-  /** 98th percentile lightness — highlights map here. */
+  /** Median lightness — pivot the recolour re-centres the span on. */
+  p50: 0.3058823529411765,
+  /** 98th percentile lightness — the brightest dress pixels sit here. */
   p98: 0.7019607843137254,
   /** Median HSL saturation of dress pixels. */
   medSHsl: 0.44,
   /** Median hue (degrees) of dress pixels. */
   medH: 13,
 };
+
+/**
+ * Fraction of the original tonal span a recolour may span below the target
+ * lightness. Tuned so Charcoal (`#242020`) reproduces its calibrated range
+ * (`[0.06, 0.33]`) while light swatches keep visible shadow detail.
+ */
+const DRESS_SPAN_DOWN = 0.55;
+/** Same, above the target lightness — capped so highlights never dominate. */
+const DRESS_SPAN_UP_MAX = 0.5;
+/** Floor on lightness-dependent chroma scaling (see {@link applyRecolor}). */
+const DRESS_CHROMA_DENOM_FLOOR = 0.25;
 
 /** Region classes stored in {@link RecolorPlan.region}. */
 export const REGION_NONE = 0;
@@ -209,12 +222,24 @@ export function buildRecolorPlan(base: ImageData, mask: ImageData): RecolorPlan 
 /* ------------------------------------------------------------------ */
 
 interface DressParams {
+  /** Target hue (degrees). */
   th: number;
-  ts: number;
-  lLo: number;
-  lHi: number;
-  p02: number;
-  span: number;
+  /** Target lightness — the anchor the original span is re-centred on. */
+  tl: number;
+  /**
+   * RGB chroma (max − min channel) of the target swatch. HSL saturation alone
+   * is misleading here: a near-white swatch such as `#F8F4ED` reports
+   * `s = 0.44`, which — applied at a mid lightness — renders as saturated
+   * orange. Re-expressing the target's chroma at each pixel's new lightness
+   * keeps light swatches pale and dark swatches deep.
+   */
+  chroma: number;
+  /** Lightness scale for pixels darker than the median. */
+  sDown: number;
+  /** Lightness scale for pixels brighter than the median. */
+  sUp: number;
+  /** Median original lightness — the pivot of the remap. */
+  p50: number;
   medS: number;
   medH: number;
 }
@@ -229,13 +254,15 @@ interface SkinParams {
 
 function compileDress(hex: string): DressParams {
   const [th, ts, tl] = rgbToHsl(...hexToRgb(hex));
+  const below = Math.max(1e-4, DRESS_STATS.p50 - DRESS_STATS.p02);
+  const above = Math.max(1e-4, DRESS_STATS.p98 - DRESS_STATS.p50);
   return {
     th,
-    ts,
-    lLo: Math.max(0, tl * 0.45),
-    lHi: Math.min(1, tl + 0.25 * (1 - tl) + 0.1),
-    p02: DRESS_STATS.p02,
-    span: Math.max(1e-4, DRESS_STATS.p98 - DRESS_STATS.p02),
+    tl,
+    chroma: (1 - Math.abs(2 * tl - 1)) * ts,
+    sDown: Math.min(1, (DRESS_SPAN_DOWN * tl) / below),
+    sUp: Math.min(DRESS_SPAN_UP_MAX, (DRESS_SPAN_DOWN * (1 - tl)) / above),
+    p50: DRESS_STATS.p50,
     medS: DRESS_STATS.medSHsl,
     medH: DRESS_STATS.medH,
   };
@@ -294,9 +321,26 @@ export function applyRecolor(
       const oh = hue[i] * U8_TO_HUE;
       const os = sat[i] / 255;
       const ol = lvl[i] / 255;
-      let nl = rd.lLo + ((ol - rd.p02) / rd.span) * (rd.lHi - rd.p02);
-      nl = Math.min(1, Math.max(0, nl));
-      const ns = Math.min(1, rd.ts * (rd.medS > 0.01 ? os / rd.medS : 1));
+      // Re-centre the original tonal span on the target lightness: pixels at
+      // the median land exactly on the swatch, shadows/highlights keep their
+      // relative spread, and neither end clamps flat.
+      const nl = Math.min(
+        1,
+        Math.max(
+          0,
+          ol > rd.p50
+            ? rd.tl + (ol - rd.p50) * rd.sUp
+            : rd.tl - (rd.p50 - ol) * rd.sDown
+        )
+      );
+      // Carry the target's RGB chroma across to the new lightness so pale
+      // swatches stay pale instead of saturating into mid-tones.
+      const denom = Math.max(
+        DRESS_CHROMA_DENOM_FLOOR,
+        1 - Math.abs(2 * nl - 1)
+      );
+      const rel = rd.medS > 0.01 ? os / rd.medS : 1;
+      const ns = Math.min(1, (rd.chroma * rel) / denom);
       hslToRgbInto(rd.th + (oh - rd.medH), ns, nl, d, p);
     }
   }
