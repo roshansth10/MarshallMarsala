@@ -1,15 +1,7 @@
 "use client";
 
-import React, { Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Image from "next/image";
-import { Canvas } from "@react-three/fiber";
-import {
-  ContactShadows,
-  Environment,
-  Lightformer,
-  useProgress,
-} from "@react-three/drei";
-import * as THREE from "three";
 import { Box, Rotate3D, Sparkles } from "lucide-react";
 import {
   AVATAR_ASSET_CONFIG,
@@ -24,11 +16,10 @@ import {
   CAMERA_PRESET_ANGLES,
   useWardrobeStore,
 } from "@/lib/store/wardrobeStore";
-import Avatar, { type AvatarRigInfo } from "./Avatar";
+import BridalAvatar from "@/components/3d/BridalAvatar";
 import GarmentLoader, { preloadDressCollection } from "./GarmentLoader";
 import ClothAnimation from "./ClothAnimation";
 import Accessories from "./Accessories";
-import ModelControls from "./ModelControls";
 
 class SceneErrorBoundary extends React.Component<
   {
@@ -50,30 +41,6 @@ class SceneErrorBoundary extends React.Component<
   render() {
     return this.state.failed ? null : this.props.children;
   }
-}
-
-function StudioLoaderOverlay() {
-  const { active, progress, errors } = useProgress();
-  if (!active && errors.length === 0) return null;
-
-  return (
-    <div
-      role="status"
-      aria-live="polite"
-      className="pointer-events-none absolute inset-x-0 top-1/2 z-20 flex -translate-y-1/2 justify-center px-4"
-    >
-      <div className="border border-[#E9DFD2] bg-[#FDFBF7]/92 px-6 py-3.5 text-center backdrop-blur-sm">
-        <p className="text-[10px] font-sans uppercase tracking-[0.22em] text-[#641C32]">
-          {errors.length > 0
-            ? "Unable to load 3D model asset"
-            : "Loading 3D couture studio"}
-        </p>
-        <p className="mt-1 text-[11px] tabular-nums text-[#7A726D]">
-          {Math.round(progress)}%
-        </p>
-      </div>
-    </div>
-  );
 }
 
 function EditorialFallbackStage({
@@ -168,7 +135,6 @@ export function WardrobeScene() {
   const [webglAvailable, setWebglAvailable] = useState(true);
   const [isMobile, setIsMobile] = useState(false);
   const [sceneFailed, setSceneFailed] = useState(false);
-  const [avatarRig, setAvatarRig] = useState<AvatarRigInfo | null>(null);
   const [liveAngleRad, setLiveAngleRad] = useState(0);
 
   useEffect(() => {
@@ -258,8 +224,9 @@ export function WardrobeScene() {
     []
   );
 
-  const assetsReady =
-    AVATAR_ASSET_CONFIG.assetsAvailable && displayedCollection.assetsAvailable;
+  // The avatar GLB is the required asset; garment/accessory GLBs are optional
+  // and render on top only when their own assets are present.
+  const avatarReady = AVATAR_ASSET_CONFIG.assetsAvailable;
 
   if (!webglAvailable) {
     return (
@@ -270,7 +237,7 @@ export function WardrobeScene() {
     );
   }
 
-  if (!assetsReady || sceneFailed) {
+  if (!avatarReady || sceneFailed) {
     return (
       <EditorialFallbackStage
         collection={selectedCollection}
@@ -284,15 +251,8 @@ export function WardrobeScene() {
     (((liveAngleRad * 180) / Math.PI) % 360 + 360) % 360
   );
 
-  // Use mobile LOD1 avatar model when configured and on mobile viewport
-  const avatarSpec =
-    isMobile && AVATAR_ASSET_CONFIG.lodModelUrl
-      ? { ...AVATAR_ASSET_CONFIG, modelUrl: AVATAR_ASSET_CONFIG.lodModelUrl }
-      : AVATAR_ASSET_CONFIG;
-
   return (
     <div className="relative h-full w-full overflow-hidden bg-[#F8F4ED]">
-      <StudioLoaderOverlay />
 
       <div className="pointer-events-none absolute left-4 top-4 z-10 inline-flex items-center gap-1.5 border border-[#E9DFD2] bg-[#FDFBF7]/85 px-2.5 py-1.5 text-[10px] font-sans uppercase tracking-[0.16em] text-[#641C32] backdrop-blur-sm">
         <Rotate3D className="h-3 w-3" strokeWidth={1.5} />
@@ -310,118 +270,39 @@ export function WardrobeScene() {
       </div>
 
       <SceneErrorBoundary onError={() => setSceneFailed(true)}>
-        <Canvas
-          shadows="percentage"
-          dpr={isMobile ? [1, 1.35] : [1, 1.8]}
-          camera={{ position: [0, 1.05, 3.1], fov: 35, near: 0.1, far: 30 }}
-          gl={{
-            antialias: true,
-            alpha: true,
-            powerPreference: "high-performance",
-            toneMapping: THREE.ACESFilmicToneMapping,
-            toneMappingExposure: 1.04,
-          }}
+        <BridalAvatar
+          url={AVATAR_ASSET_CONFIG.modelUrl}
+          targetAzimuth={targetAzimuth}
+          autoRotate={autoRotate}
+          zoomCommand={zoomStep}
+          onAngleChange={setLiveAngleRad}
+          className="h-full w-full"
         >
-          <ambientLight intensity={0.45} />
-          <hemisphereLight args={["#FFF8EE", "#8A7765", 0.55]} />
-          <directionalLight
-            position={[2.8, 4.2, 3.2]}
-            intensity={1.5}
-            castShadow
-            shadow-mapSize-width={isMobile ? 1024 : 2048}
-            shadow-mapSize-height={isMobile ? 1024 : 2048}
-            shadow-bias={-0.0002}
-          />
-          <directionalLight
-            position={[-3.2, 2.6, 1.8]}
-            intensity={0.65}
-            color="#FFE7D1"
-          />
-          <directionalLight
-            position={[0.5, 2.8, -3.5]}
-            intensity={0.85}
-            color="#FFF2DF"
-          />
-
-          <Suspense fallback={null}>
-            <Environment resolution={256} frames={1}>
-              <Lightformer
-                form="rect"
-                intensity={1.6}
-                color="#FFF8EE"
-                scale={[5, 4, 1]}
-                position={[2.5, 2.4, 3]}
-                target={[0, 1, 0]}
-              />
-              <Lightformer
-                form="rect"
-                intensity={0.9}
-                color="#F4E2CC"
-                scale={[4, 4, 1]}
-                position={[-3, 1.8, 1]}
-                target={[0, 1, 0]}
-              />
-              <Lightformer
-                form="ring"
-                intensity={0.8}
-                color="#FFFDF8"
-                scale={[3, 3, 1]}
-                position={[0, 3.5, -2.5]}
-                target={[0, 1, 0]}
-              />
-            </Environment>
-
-            <ClothAnimation
-              selectedCollectionId={selectedCollection.id}
-              displayedCollectionId={displayedCollection.id}
+          <ClothAnimation
+            selectedCollectionId={selectedCollection.id}
+            displayedCollectionId={displayedCollection.id}
+            animationState={animationState}
+            onCommitCollection={commitDisplayedCollection}
+            onAnimationStateChange={setAnimationState}
+            turntableAngle={liveAngleRad}
+          >
+            <GarmentLoader
+              collection={displayedCollection}
+              enabledPieces={enabledPieces}
+              avatarRig={null}
               animationState={animationState}
-              onCommitCollection={commitDisplayedCollection}
-              onAnimationStateChange={setAnimationState}
-              turntableAngle={liveAngleRad}
-            >
-              <Avatar
-                spec={avatarSpec}
-                heightCm={heightCm}
-                skinTintHex={activeSkinTone.hex}
-                animationState={animationState}
-                onRigReady={setAvatarRig}
-                onLoadError={() => setSceneFailed(true)}
-              />
-
-              <GarmentLoader
-                collection={displayedCollection}
-                enabledPieces={enabledPieces}
-                avatarRig={avatarRig}
-                animationState={animationState}
-                colourVariantHex={activeColour?.hex}
-                onPieceError={handlePieceError}
-              />
-
-              <Accessories
-                selection={accessories}
-                compatibleAccessories={displayedCollection.compatibleAccessories}
-                avatarRig={avatarRig}
-                onAccessoryError={handleAccessoryError}
-              />
-            </ClothAnimation>
-
-            <ContactShadows
-              position={[0, 0, 0]}
-              opacity={0.34}
-              scale={3.6}
-              blur={2.4}
-              far={2.2}
-              color="#4A382C"
+              colourVariantHex={activeColour?.hex}
+              onPieceError={handlePieceError}
             />
-          </Suspense>
 
-          <ModelControls
-            targetAzimuth={targetAzimuth}
-            autoRotate={autoRotate}
-            zoomCommand={zoomStep}
-            onAngleChange={setLiveAngleRad}
-          />
-        </Canvas>
+            <Accessories
+              selection={accessories}
+              compatibleAccessories={displayedCollection.compatibleAccessories}
+              avatarRig={null}
+              onAccessoryError={handleAccessoryError}
+            />
+          </ClothAnimation>
+        </BridalAvatar>
       </SceneErrorBoundary>
 
       <p className="pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 whitespace-nowrap text-[10px] font-sans uppercase tracking-[0.18em] text-[#A58A8D]">

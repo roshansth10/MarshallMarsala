@@ -12,7 +12,11 @@ export interface ZoomCommand {
 }
 
 interface FittingOrbitControlsProps {
-  viewAngle: number;
+  /** Commanded preset target in radians. Kept separate from the live
+   * readout angle so onAngleChange feedback cannot cancel the swing. */
+  targetAngle: number;
+  /** Bumped on every pose click so re-selecting the same view re-applies. */
+  targetNonce: number;
   autoRotate: boolean;
   zoomCommand?: ZoomCommand | null;
   onAngleChange?: (radians: number) => void;
@@ -23,22 +27,24 @@ const MAX_DISTANCE = 7.8;
 const DEFAULT_DISTANCE = 5.6;
 
 export function FittingOrbitControls({
-  viewAngle,
+  targetAngle,
+  targetNonce,
   autoRotate,
   zoomCommand,
   onAngleChange,
 }: FittingOrbitControlsProps) {
   const controls = useRef<OrbitControlsImpl>(null);
   const camera = useThree((state) => state.camera);
-  const lastReported = useRef(viewAngle);
+  const lastReported = useRef(targetAngle);
 
   useEffect(() => {
     const orbit = controls.current;
     if (!orbit) return;
-    orbit.setAzimuthalAngle(viewAngle);
+    orbit.setAzimuthalAngle(targetAngle);
     orbit.update();
-    lastReported.current = viewAngle;
-  }, [viewAngle]);
+    lastReported.current = targetAngle;
+    // targetNonce intentionally re-runs this when the same pose is re-picked.
+  }, [targetAngle, targetNonce]);
 
   useEffect(() => {
     if (!zoomCommand) return;

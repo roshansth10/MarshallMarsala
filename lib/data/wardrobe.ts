@@ -96,7 +96,12 @@ export interface CustomizationCategory {
 export interface BridalWardrobeState {
   selectedCollection: string;
   selectedPose: string;
+  /** Live readout angle (degrees), updated as the camera moves. */
   viewAngle: number;
+  /** Commanded preset target (degrees), changed only by pose selection. */
+  poseTargetAngle: number;
+  /** Bumped on every pose click so re-selecting the same view re-swings. */
+  poseNonce: number;
   selectedSkinTone: string;
   selectedOutfitColour: string;
   fitProfile: FitProfile;
@@ -365,6 +370,8 @@ export const DEFAULT_WARDROBE_STATE: BridalWardrobeState = {
   selectedCollection: "royal-heritage",
   selectedPose: "pose-01",
   viewAngle: 0,
+  poseTargetAngle: 0,
+  poseNonce: 0,
   selectedSkinTone: "golden-wheat",
   selectedOutfitColour: "burgundy",
   fitProfile: DEFAULT_FIT_PROFILE,

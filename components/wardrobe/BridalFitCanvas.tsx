@@ -27,7 +27,10 @@ export interface BridalFitCanvasProps {
   jewellery: string;
   fitProfile: FitProfile;
   accessories: AccessorySelection;
-  viewAngle: number;
+  /** Commanded preset target (radians) — not the live readout angle. */
+  poseTargetAngle: number;
+  /** Incremented on each pose click so re-selecting a view re-applies it. */
+  poseNonce: number;
   autoRotate: boolean;
   showFitGuides: boolean;
   transitionToken: number | string;
@@ -155,7 +158,8 @@ const embroideryHex = (style: string, accentHex: string) => {
   return accentHex;
 };
 
-const deriveFit = (profile: FitProfile): DerivedFit => ({
+/** Derives metre-scale body radii (bust/waist/hip/shoulder) from a fit profile. */
+export const deriveFit = (profile: FitProfile): DerivedFit => ({
   bust: clamp(0.165 + (profile.bustCm - 88) * 0.0022, 0.14, 0.235),
   waist: clamp(0.135 + (profile.waistCm - 70) * 0.002, 0.11, 0.2),
   hip: clamp(0.195 + (profile.hipCm - 96) * 0.0022, 0.16, 0.275),
@@ -996,7 +1000,8 @@ export default function BridalFitCanvas(props: BridalFitCanvasProps) {
         />
       </Suspense>
       <FittingOrbitControls
-        viewAngle={props.viewAngle}
+        targetAngle={props.poseTargetAngle}
+        targetNonce={props.poseNonce}
         autoRotate={props.autoRotate}
         zoomCommand={props.zoomCommand}
         onAngleChange={props.onAngleChange}

@@ -39,6 +39,11 @@ export function BridalWardrobeSection() {
         setState((prev) => ({
           ...prev,
           ...parsed,
+          // Old saves predate the target/readout split — anchor the readout
+          // to the commanded target so the badge matches the camera.
+          poseTargetAngle: parsed.poseTargetAngle ?? 0,
+          poseNonce: 0,
+          viewAngle: parsed.poseTargetAngle ?? 0,
           fitProfile: {
             ...DEFAULT_FIT_PROFILE,
             ...(parsed.fitProfile ?? {}),
@@ -115,7 +120,11 @@ export function BridalWardrobeSection() {
     setState((prev) => ({
       ...prev,
       selectedPose: id,
-      viewAngle: pose.angle,
+      // Command the target separately from the live readout angle, otherwise
+      // onAngleChange feeds intermediate swing values back and cancels the
+      // rotation before it reaches the preset.
+      poseTargetAngle: pose.angle,
+      poseNonce: prev.poseNonce + 1,
     }));
   }, []);
 

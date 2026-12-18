@@ -120,7 +120,8 @@ export function BridalModelStage({
               jewellery={state.jewellery}
               accessories={state.accessories}
               fitProfile={state.fitProfile}
-              viewAngle={(state.viewAngle * Math.PI) / 180}
+              poseTargetAngle={(state.poseTargetAngle * Math.PI) / 180}
+              poseNonce={state.poseNonce}
               autoRotate={autoRotate}
               showFitGuides={showFitGuides}
               transitionToken={outfitSignature}
@@ -147,7 +148,7 @@ export function BridalModelStage({
         </div>
 
         <p className="pointer-events-none absolute left-4 top-[52px] text-[9px] font-sans uppercase tracking-[0.14em] text-[#B98287] sm:left-6">
-          Procedural preview · GLB-ready
+          Live 3D · bridal-model.glb
         </p>
 
         <p className="pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 whitespace-nowrap text-[10px] font-sans uppercase tracking-[0.18em] text-[#A58A8D] sm:bottom-5">

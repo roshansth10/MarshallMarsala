@@ -14,6 +14,8 @@ export interface ZoomCommand {
 export interface ModelControlsProps {
   /** Target horizontal azimuth in radians (e.g. 0, π/2, π, -π/2). */
   targetAzimuth: number;
+  /** Bumped on every pose click so re-selecting the same view re-applies. */
+  targetNonce?: number;
   /** Enables continuous slow turntable rotation. */
   autoRotate: boolean;
   /** Imperative zoom command triggered from toolbar buttons. */
@@ -40,6 +42,7 @@ function shortestAngleDiff(from: number, to: number): number {
  */
 export function ModelControls({
   targetAzimuth,
+  targetNonce,
   autoRotate,
   zoomCommand,
   onAngleChange,
@@ -53,7 +56,7 @@ export function ModelControls({
 
   useEffect(() => {
     desiredAzimuthRef.current = targetAzimuth;
-  }, [targetAzimuth]);
+  }, [targetAzimuth, targetNonce]);
 
   useEffect(() => {
     if (!zoomCommand) return;

@@ -129,7 +129,9 @@ export interface AvatarAssetSpec {
 }
 
 export const AVATAR_ASSET_CONFIG: AvatarAssetSpec = {
-  assetsAvailable: false,
+  // `public/3d/avatar/bridal-model.glb` is present on disk, so the real GLB
+  // renders instead of the editorial fallback.
+  assetsAvailable: true,
   modelUrl: "/3d/avatar/bridal-model.glb",
   // Populate `lodModelUrl` once `/3d/avatar/bridal-model-lod1.glb` is exported.
   lodModelUrl: undefined,

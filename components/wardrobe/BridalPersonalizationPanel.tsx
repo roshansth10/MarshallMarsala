@@ -61,6 +61,23 @@ export function BridalPersonalizationPanel({
           Personalize Your Look
         </h3>
 
+        {/* Honest capability note: outfit colour and skin tone now recolour
+            the baked GLB texture live; silhouette/style swaps still need
+            separate per-outfit garment GLB meshes. */}
+        <div className="mb-5 border border-[#E9DFD2] bg-[#FDFBF7] p-3.5">
+          <p className="text-[10px] font-sans uppercase tracking-[0.16em] text-[#641C32]">
+            Live 3D Customisation
+          </p>
+          <p className="mt-1.5 text-[11px] font-light leading-relaxed text-[#242020]/75">
+            Outfit colour and skin tone apply to the live 3D model in real
+            time. Skin tone touches only face, neck and arms — hair, eyes,
+            lips and jewellery keep their original texture. Silhouette,
+            sleeve, dupatta and embroidery styles are saved to your look and
+            order; switching the model&apos;s actual garment geometry needs
+            separate per-outfit GLB meshes, which are not shipped yet.
+          </p>
+        </div>
+
         <SkinToneSelector
           skinTones={SKIN_TONES}
           selectedSkinToneId={state.selectedSkinTone}

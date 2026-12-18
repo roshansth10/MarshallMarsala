@@ -53,9 +53,17 @@ export function ClothAnimation({
   const prevAngleRef = useRef(turntableAngle);
   const angularVelocityRef = useRef(0);
 
+  // Track the mounted collection without making it an effect dependency: the
+  // mid-animation commit updates it, and depending on it would cancel the
+  // remaining changing_in -> settling -> idle timers (leaving "Fitting…" stuck).
+  const displayedRef = useRef(displayedCollectionId);
+  useEffect(() => {
+    displayedRef.current = displayedCollectionId;
+  }, [displayedCollectionId]);
+
   // Orchestrate smooth transition phases whenever the customer picks a new dress
   useEffect(() => {
-    if (selectedCollectionId === displayedCollectionId) {
+    if (selectedCollectionId === displayedRef.current) {
       return;
     }
 
@@ -82,12 +90,7 @@ export function ClothAnimation({
       if (changeInTimer !== undefined) window.clearTimeout(changeInTimer);
       if (settleTimer !== undefined) window.clearTimeout(settleTimer);
     };
-  }, [
-    displayedCollectionId,
-    onAnimationStateChange,
-    onCommitCollection,
-    selectedCollectionId,
-  ]);
+  }, [onAnimationStateChange, onCommitCollection, selectedCollectionId]);
 
   // Discover secondary cloth bones in mounted GLB garments for subtle inertia
   useEffect(() => {

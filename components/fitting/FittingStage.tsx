@@ -1,15 +1,19 @@
 "use client";
 
-import React, { Suspense } from "react";
+import React, { Suspense, useState } from "react";
 import { Canvas } from "@react-three/fiber";
 import { ContactShadows, useProgress } from "@react-three/drei";
+import BridalAvatar from "@/components/3d/BridalAvatar";
 import BridalFitCanvas, {
+  deriveFit,
   type BridalFitCanvasProps,
 } from "@/components/wardrobe/BridalFitCanvas";
+import { AVATAR_ASSET_CONFIG } from "@/data/bridal-collections";
 import {
   isAssetDrivenFittingReady,
   VIRTUAL_FITTING_MANIFEST,
 } from "@/lib/data/fittingRoom";
+import type { FitProfile } from "@/lib/data/wardrobe";
 import AssetCharacter from "./AssetCharacter";
 import {
   FittingOrbitControls,
@@ -73,7 +77,43 @@ function AssetLoadingIndicator() {
   );
 }
 
+/**
+ * Bust / waist / hip guide rings for the GLB avatar, which is auto-framed
+ * feet-at-y=0 and scaled to 1.65 m — so ring heights are fractions of that.
+ * Same gold styling as the procedural fit guides.
+ */
+function FitGuideRings({ fitProfile }: { fitProfile: FitProfile }) {
+  const fit = deriveFit(fitProfile);
+  const height = 1.65;
+  const guides = [
+    { key: "bust", radius: fit.bust, y: height * 0.79 },
+    { key: "waist", radius: fit.waist, y: height * 0.67 },
+    { key: "hip", radius: fit.hip, y: height * 0.55 },
+  ];
+
+  return (
+    <group>
+      {guides.map((guide) => (
+        <mesh
+          key={guide.key}
+          position={[0, guide.y, 0]}
+          rotation={[Math.PI / 2, 0, 0]}
+        >
+          <torusGeometry args={[guide.radius + 0.018, 0.004, 8, 64]} />
+          <meshBasicMaterial
+            color="#C6A56B"
+            transparent
+            opacity={0.7}
+            depthTest={false}
+          />
+        </mesh>
+      ))}
+    </group>
+  );
+}
+
 export default function FittingStage(props: FittingStageProps) {
+  const [avatarFailed, setAvatarFailed] = useState(false);
   const garment = VIRTUAL_FITTING_MANIFEST.garments.find(
     (item) => item.collectionId === props.collectionId
   );
@@ -93,7 +133,8 @@ export default function FittingStage(props: FittingStageProps) {
       jewellery={props.jewellery}
       fitProfile={props.fitProfile}
       accessories={props.accessories}
-      viewAngle={props.viewAngle}
+      poseTargetAngle={props.poseTargetAngle}
+      poseNonce={props.poseNonce}
       autoRotate={props.autoRotate}
       showFitGuides={props.showFitGuides}
       transitionToken={props.transitionToken}
@@ -101,6 +142,31 @@ export default function FittingStage(props: FittingStageProps) {
       onAngleChange={props.onAngleChange}
     />
   );
+
+  // Shipped GLB avatar: live dress/skin recolouring, pose presets, orbit
+  // controls and fit guides. Falls back to the procedural stage if the GLB
+  // fails to load (`avatarFailed`).
+  if (AVATAR_ASSET_CONFIG.assetsAvailable && !avatarFailed) {
+    return (
+      <div className="relative h-full w-full">
+        <BridalAvatar
+          url={AVATAR_ASSET_CONFIG.modelUrl}
+          dressHex={props.fabricHex}
+          skinHex={props.skinHex}
+          targetAzimuth={props.poseTargetAngle}
+          targetNonce={props.poseNonce}
+          autoRotate={props.autoRotate}
+          zoomCommand={props.zoomCommand}
+          onAngleChange={props.onAngleChange}
+          onError={() => setAvatarFailed(true)}
+        >
+          {props.showFitGuides && (
+            <FitGuideRings fitProfile={props.fitProfile} />
+          )}
+        </BridalAvatar>
+      </div>
+    );
+  }
 
   if (!useAssets || !garment?.url) return fallback;
 
@@ -139,7 +205,8 @@ export default function FittingStage(props: FittingStageProps) {
             />
           </Suspense>
           <FittingOrbitControls
-            viewAngle={props.viewAngle}
+            targetAngle={props.poseTargetAngle}
+            targetNonce={props.poseNonce}
             autoRotate={props.autoRotate}
             zoomCommand={props.zoomCommand}
             onAngleChange={props.onAngleChange}
